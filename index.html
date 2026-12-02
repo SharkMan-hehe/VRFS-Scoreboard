@@ -1,0 +1,136 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>VRFS Live Scoreboard</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:Arial,sans-serif;background:#101722;color:#f5f7fa}
+button,input,select{font:inherit}
+button{cursor:pointer;border:0;border-radius:7px;padding:10px 14px;background:#26364b;color:white}
+button.active,button.primary{background:#16875d}
+input,select{background:#172536;color:white;border:1px solid #34465c;border-radius:7px;padding:10px;width:100%;margin:5px 0 12px}
+.shell{max-width:1100px;margin:auto;padding:24px}
+header{display:flex;justify-content:space-between;align-items:center;gap:15px;flex-wrap:wrap}
+h1{font-size:24px;margin:0}
+.muted{color:#9eacbd}
+nav{display:flex;gap:8px;flex-wrap:wrap;margin:24px 0}
+.panel{background:#192638;border:1px solid #2c3d52;border-radius:12px;padding:18px;margin-bottom:16px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px}
+label{display:block;color:#bac6d4;font-size:13px}
+.actions{display:flex;gap:8px;flex-wrap:wrap}
+.preview{background:#253449;border-radius:10px;padding:24px;min-height:110px}
+.scoreboard{display:flex;align-items:center;gap:12px;color:white;background:#101820;border-left:5px solid #20a875;padding:13px 16px;width:max-content;max-width:100%;font-weight:bold;box-shadow:0 4px 18px #0008}
+.team{min-width:75px;text-align:center}
+.score{font-size:30px;background:#263747;padding:7px 12px}
+.clock{font-size:15px;color:#d5e4dc;white-space:nowrap}
+.classic{font-family:Georgia,serif;background:#172d4a;border-left-color:#e7bd51}
+.pitchside{background:#08613e;border-left-color:#d7ef43;border-radius:2px}
+.international{background:#262b35;border-left-color:#e2e7ee}
+.overlay body{background:transparent}
+.overlay .shell{padding:0;margin:0}
+.overlay header,.overlay nav,.overlay .dashboard{display:none}
+.overlay .preview{background:transparent;padding:0;min-height:0}
+.overlay .scoreboard{position:fixed;top:24px;left:24px}
+.hidden{display:none!important}
+.small{font-size:12px}
+</style>
+</head>
+<body>
+<div class="shell">
+<header>
+  <div><h1>VRFS <span style="color:#20c58a">LIVE</span></h1><div class="muted small">Football broadcast control room</div></div>
+  <div class="actions"><button onclick="copyOverlay()">Copy OBS overlay link</button></div>
+</header>
+<nav id="tabs">
+  <button class="active" onclick="showTab('overview',this)">Overview</button>
+  <button onclick="showTab('designs',this)">Scoreboard Designs</button>
+  <button onclick="showTab('teams',this)">Teams</button>
+  <button onclick="showTab('clocktab',this)">Match Clock</button>
+  <button onclick="showTab('events',this)">Events</button>
+  <button onclick="showTab('settings',this)">Settings</button>
+</nav>
+<div class="dashboard">
+<section id="overview" class="tab">
+  <div class="panel"><h2>Live match preview</h2><div class="preview" id="preview"></div><p class="muted small">This is a preview of the scoreboard. Your OBS overlay will show only the scoreboard.</p></div>
+  <div class="grid">
+    <div class="panel"><h3>Home score</h3><div class="actions"><button onclick="changeScore('home',-1)">−</button><button onclick="changeScore('home',1)">+</button></div></div>
+    <div class="panel"><h3>Away score</h3><div class="actions"><button onclick="changeScore('away',-1)">−</button><button onclick="changeScore('away',1)">+</button></div></div>
+  </div>
+</section>
+<section id="designs" class="tab hidden">
+  <div class="panel"><h2>Scoreboard designs</h2><p class="muted">Choose your broadcast look.</p><div class="actions">
+    <button onclick="setDesign('european')">European Broadcast</button>
+    <button onclick="setDesign('classic')">Classic TV</button>
+    <button onclick="setDesign('pitchside')">Pitchside</button>
+    <button onclick="setDesign('international')">International</button>
+  </div></div>
+</section>
+<section id="teams" class="tab hidden">
+  <div class="grid">
+    <div class="panel"><h2>Home team</h2><label>Team name / abbreviation</label><input id="homeName" value="HOME" oninput="update()"><label>Team colour</label><input id="homeColor" type="color" value="#16875d" oninput="update()"></div>
+    <div class="panel"><h2>Away team</h2><label>Team name / abbreviation</label><input id="awayName" value="AWAY" oninput="update()"><label>Team colour</label><input id="awayColor" type="color" value="#315b9b" oninput="update()"></div>
+  </div>
+  <div class="panel"><label>Competition name</label><input id="competition" value="VRFS LEAGUE" oninput="update()"></div>
+</section>
+<section id="clocktab" class="tab hidden">
+  <div class="panel"><h2>Match clock</h2><div class="actions">
+    <button class="primary" onclick="startClock()">Start</button><button onclick="pauseClock()">Pause</button><button onclick="resetClock()">Reset</button>
+  </div><p>Current time: <strong id="clockReadout">00:00</strong></p>
+  <label>Match period</label><select id="period" onchange="update()"><option>1st Half</option><option>Half-Time</option><option>2nd Half</option><option>Extra Time</option><option>Full-Time</option><option>Paused</option></select>
+  <label>Set clock (minutes:seconds)</label><input id="clockSet" value="00:00"><button onclick="setClock()">Set clock</button></div>
+</section>
+<section id="events" class="tab hidden">
+  <div class="grid">
+    <div class="panel"><h2>Home cards</h2><p>Yellow: <strong id="hy">0</strong></p><button onclick="card('hy',1)">Add yellow</button><p>Red: <strong id="hr">0</strong></p><button onclick="card('hr',1)">Add red</button></div>
+    <div class="panel"><h2>Away cards</h2><p>Yellow: <strong id="ay">0</strong></p><button onclick="card('ay',1)">Add yellow</button><p>Red: <strong id="ar">0</strong></p><button onclick="card('ar',1)">Add red</button></div>
+  </div>
+</section>
+<section id="settings" class="tab hidden">
+  <div class="panel"><h2>Display settings</h2><label>Scoreboard position</label><select id="position" onchange="update()"><option value="top-left">Top left</option><option value="top-right">Top right</option></select><p class="muted small">The OBS overlay uses a transparent background. Add its URL as an OBS Browser Source at 1920 × 1080.</p></div>
+</section>
+</div>
+</div>
+<script>
+const $=id=>document.getElementById(id);
+let state={home:0,away:0,design:'european',seconds:0,running:false,hy:0,hr:0,ay:0,ar:0};
+let ticker=null;
+function showTab(id,btn){document.querySelectorAll('.tab').forEach(x=>x.classList.add('hidden'));$(id).classList.remove('hidden');document.querySelectorAll('nav button').forEach(x=>x.classList.remove('active'));btn.classList.add('active')}
+function setDesign(d){state.design=d;update()}
+function changeScore(t,n){state[t]=Math.max(0,state[t]+n);update()}
+function card(k,n){state[k]=Math.max(0,state[k]+n);$(k).textContent=state[k];update()}
+function timeText(){return String(Math.floor(state.seconds/60)).padStart(2,'0')+':'+String(state.seconds%60).padStart(2,'0')}
+function update(){
+ const names=['homeName','awayName','competition','period'];
+ const home=$( 'homeName')?.value||'HOME', away=$('awayName')?.value||'AWAY';
+ const comp=$('competition')?.value||'VRFS LEAGUE';
+ const cls={european:'',classic:'classic',pitchside:'pitchside',international:'international'}[state.design];
+ const pos=$('position')?.value||'top-left';
+ const html=`<div class="scoreboard ${cls}" style="${pos==='top-right'?'margin-left:auto':''}">
+ <div class="team">${home}</div><div class="score">${state.home}</div><div class="clock">${timeText()}<br><span class="small">${$('period')?.value||'1st Half'}</span></div><div class="score">${state.away}</div><div class="team">${away}</div></div>
+ <div class="muted small" style="margin-top:7px">${comp}</div>`;
+ $('preview').innerHTML=html;
+ $('clockReadout').textContent=timeText();
+ $('hy').textContent=state.hy;$('hr').textContent=state.hr;$('ay').textContent=state.ay;$('ar').textContent=state.ar;
+ try{localStorage.setItem('vrfs-scoreboard',JSON.stringify({state,home,away,comp,period:$('period')?.value||'1st Half',design:state.design}))}catch(e){}
+}
+function startClock(){if(ticker)return;state.running=true;ticker=setInterval(()=>{state.seconds++;update()},1000)}
+function pauseClock(){state.running=false;clearInterval(ticker);ticker=null;update()}
+function resetClock(){pauseClock();state.seconds=0;update()}
+function setClock(){let p=$('clockSet').value.split(':').map(Number);if(p.length===2&&p.every(Number.isFinite)){state.seconds=Math.max(0,p[0]*60+p[1]);update()}}
+function copyOverlay(){let u=location.href.split('?')[0]+'?overlay=1';if(navigator.clipboard)navigator.clipboard.writeText(u).then(()=>alert('Overlay link copied.'));else prompt('Copy this OBS overlay link:',u)}
+function renderOverlay(){
+ let saved;try{saved=JSON.parse(localStorage.getItem('vrfs-scoreboard'))}catch(e){}
+ if(saved){state={...state,...saved.state};}
+ const home=saved?.home||'HOME',away=saved?.away||'AWAY',comp=saved?.comp||'VRFS LEAGUE';
+ const cls={european:'',classic:'classic',pitchside:'pitchside',international:'international'}[state.design]||'';
+ document.body.classList.add('overlay');
+ document.body.innerHTML=`<div class="shell"><div class="preview"><div class="scoreboard ${cls}"><div class="team">${home}</div><div class="score">${state.home}</div><div class="clock">${timeText()}<br><span class="small">${saved?.period||'1st Half'}</span></div><div class="score">${state.away}</div><div class="team">${away}</div></div><div class="muted small" style="margin:7px 0 0 24px">${comp}</div></div></div>`;
+}
+if(new URLSearchParams(location.search).has('overlay')){renderOverlay();setInterval(renderOverlay,1000)}
+else{update()}
+</script>
+</body>
+</html>
